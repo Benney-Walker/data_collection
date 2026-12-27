@@ -6,6 +6,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#7a1f55" />
     <link rel="preload" as="fetch" crossorigin href="%VITE_API_URL%/api/assemblies" />
+    <script>
+      // If the code fails to download, for example in the seconds while an update goes live, fetch it afresh and try again.
+      // Fetching past the phone's saved copy matters, because a failed answer can be saved too.
+      addEventListener('error', function (e) {
+        if (e.target.tagName !== 'SCRIPT') return;
+        var urls = Array.from(document.querySelectorAll('script[src], link[rel=modulepreload]'), function (el) { return el.src || el.href; });
+        (function retry() {
+          Promise.all(urls.map(function (url) {
+            return fetch(url, { cache: 'reload' }).then(function (r) { if (!r.ok) throw r; });
+          })).then(function () { location.reload(); }, function () { setTimeout(retry, 3000); });
+        })();
+      }, true);
+    </script>
     <title>Member data collection</title>
   </head>
   <body>
