@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useDeferredValue, useMemo, useState } from 'react';
 import { addAssembly, getSubmissions } from './api.js';
 import { downloadCsv } from './csv.js';
 import AssemblyName from './AssemblyName.jsx';
 import Header from './Header.jsx';
 import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
-import { matches, recordText } from './search.js';
+import { matches, recordMatches } from './search.js';
 import { useRecords } from './useRecords.js';
 
 const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
@@ -72,13 +72,13 @@ export default function Admin() {
     </button>
   );
 
-  const q = query.trim();
+  // Typing stays smooth because the results may follow a moment later.
+  const q = useDeferredValue(query.trim());
   const open = list?.find((a) => a.id === openId);
-  const itemsOf = (a) => (records[a.id] ?? []).map((entry, i) => ({ key: `${a.id}-${i}`, assembly: a, entry }));
-  const all = (open ? [open] : list ?? []).flatMap(itemsOf);
-  const found = all
-    .filter(({ entry }) => !q || matches(recordText(entry.data), q))
-    .sort((a, b) => Date.parse(b.entry.createdAt) - Date.parse(a.entry.createdAt));
+  const found = useMemo(() => (open ? [open] : list ?? [])
+    .flatMap((a) => (records[a.id] ?? []).map((entry, i) => ({ key: `${a.id}-${i}`, assembly: a, entry, time: Date.parse(entry.createdAt) })))
+    .filter(({ entry }) => !q || recordMatches(entry.data, q))
+    .sort((a, b) => b.time - a.time), [open, list, records, q]);
   const cards = (list ?? []).filter((a) => !q || matches(a.name, q));
   const loading = (open ? [open] : list ?? []).some((a) => !records[a.id]);
 
@@ -128,7 +128,7 @@ export default function Admin() {
         {(open || q) && list?.length > 0 && (
           <section>
             <h2 className="found">{loading ? 'Loading records…' : q ? `${members(found.length)} found` : `${members(found.length)} collected`}</h2>
-            <Records items={found} showAssembly={!open} />
+            <Records key={`${openId}-${q}`} items={found} showAssembly={!open} />
           </section>
         )}
       </main>

@@ -3,6 +3,15 @@ import { getAssemblies, getSubmissions } from './api.js';
 
 const EVERY = 10_000;
 
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Keeps the objects that haven't changed, so a refresh with nothing new gives the page nothing to redraw.
+function merge(old, fresh) {
+  if (!old || !fresh) return fresh ?? old;
+  const next = fresh.map((item, i) => (same(item, old[i]) ? old[i] : item));
+  return next.length === old.length && next.every((item, i) => item === old[i]) ? old : next;
+}
+
 // The assemblies and every record saved so far, refreshed every few seconds while the page is on screen.
 // A failed refresh keeps what is already showing. Assemblies whose records haven't loaded yet have none in `records`.
 export function useRecords() {
@@ -14,9 +23,13 @@ export function useRecords() {
   const load = useCallback(async () => {
     try {
       const assemblies = await getAssemblies();
-      setList(assemblies);
+      setList((old) => merge(old, assemblies));
       const results = await Promise.allSettled(assemblies.map((a) => getSubmissions(a.id)));
-      setRecords((old) => Object.fromEntries(assemblies.map((a, i) => [a.id, results[i].value ?? old[a.id]])));
+      setRecords((old) => {
+        const next = Object.fromEntries(assemblies.map((a, i) => [a.id, merge(old[a.id], results[i].value)]));
+        const ids = Object.keys(next);
+        return ids.length === Object.keys(old).length && ids.every((id) => next[id] === old[id]) ? old : next;
+      });
       const failed = results.find((r) => r.status === 'rejected');
       if (failed) throw failed.reason;
       setError('');

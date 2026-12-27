@@ -99,3 +99,4 @@ main.wrap, form.wrap { padding-block: 24px 40px; }
 .rename .msg { margin: 0; }
 .rename div { display: flex; flex-wrap: wrap; gap: 10px; }
 .rename button { flex: 1 1 110px; margin: 0; padding-inline: 14px; }
+.show-more { width: 100%; margin-top: 14px; }

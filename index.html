@@ -5,10 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#7a1f55" />
+    <link rel="preload" as="fetch" crossorigin href="%VITE_API_URL%/api/assemblies" />
     <title>Member data collection</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><header class="top" style="font-family: system-ui, sans-serif"><div class="wrap"><h1>Loading…</h1></div></header></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
