@@ -1,6 +1,6 @@
 import { columns } from './questions.js';
 
-const clean = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
+export const clean = (s) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
 
 // Every word typed must appear somewhere, so "mensah kofi" finds Kofi Mensah.
 const hasWords = (cleaned, query) => clean(query).split(/\s+/).every((word) => cleaned.includes(word));

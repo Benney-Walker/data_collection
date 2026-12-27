@@ -3,6 +3,7 @@ import { addAssembly, getSubmissions } from './api.js';
 import { downloadCsv } from './csv.js';
 import AssemblyName from './AssemblyName.jsx';
 import Header from './Header.jsx';
+import Import from './Import.jsx';
 import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
 import { matches, recordMatches } from './search.js';
@@ -12,13 +13,14 @@ import { go, push, useHash } from './useHash.js';
 
 const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
-// The assembly whose records are open is named in the address, as #assembly-3.
-const openIn = (hash) => /^assembly-(\d+)$/.exec(hash)?.[1] ?? null;
+// The assembly whose records are open is named in the address, as #assembly-3. Its upload screen is #import-3.
+const openIn = (hash) => /^(?:assembly|import)-(\d+)$/.exec(hash)?.[1] ?? null;
 
 export default function Admin() {
   const { list, records, error, updated, load } = useRecords();
   const [name, setName] = useState('');
-  const openId = openIn(useHash());
+  const hash = useHash();
+  const openId = openIn(hash);
   // A search and a message belong to the screen they were made on.
   const [search, setSearch] = useState({ on: null, text: '' });
   const query = search.on === openId ? search.text : '';
@@ -74,6 +76,18 @@ export default function Admin() {
     window.scrollTo(0, 0);
   }
 
+  // From the list, the records go in the history first, so Back leads to them after an upload.
+  function upload(id) {
+    if (openId === null) show(id);
+    setMsg(null);
+    push(`import-${id}`);
+    window.scrollTo(0, 0);
+  }
+
+  const uploadButton = (a, className) => (
+    <button type="button" className={className} aria-label={`Upload Excel records to ${a.name}`} onClick={() => upload(a.id)}>Upload Excel</button>
+  );
+
   const downloadButtons = (a) => (
     <div className="downloads">
       <button type="button" disabled={downloading === a.id} aria-label={`Download Excel for ${a.name}`} onClick={() => download(a, downloadXlsx)}>
@@ -93,6 +107,8 @@ export default function Admin() {
   const cards = (list ?? []).filter((a) => !q || matches(a.name, q));
   const loading = (open ? [open] : list ?? []).some((a) => !records[a.id]);
 
+  if (open && hash.startsWith('import-')) return <Import key={open.id} assembly={open} saved={records[open.id]} error={error} load={load} />;
+
   return (
     <div className="admin">
       <Header>
@@ -102,6 +118,7 @@ export default function Admin() {
               <button type="button" className="link" onClick={() => go(-1)}>All assemblies</button>
               <AssemblyName key={open.id} assembly={open} as="h1" onRenamed={renamed} />
             </div>
+            {uploadButton(open, 'upload')}
             {downloadButtons(open)}
           </>
         ) : (
@@ -133,6 +150,7 @@ export default function Admin() {
             <AssemblyName assembly={a} as="h2" onRenamed={renamed} />
             <p className="count"><b>{records[a.id]?.length ?? '–'}</b> {records[a.id]?.length === 1 ? 'member' : 'members'}</p>
             <button type="button" className="quiet" aria-label={`View records for ${a.name}`} onClick={() => show(a.id)}>View records</button>
+            {uploadButton(a, 'quiet')}
             {downloadButtons(a)}
           </li>
         ))}</ul>}

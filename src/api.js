@@ -20,6 +20,7 @@ export const getAssemblies = () => call('/assemblies');
 export const addAssembly = (name) => call('/assemblies', { name });
 export const renameAssembly = (id, name) => call(`/assemblies/${id}`, { name }, 'PUT');
 export const submit = (submission) => call('/submissions', submission);
+export const importMembers = (assemblyId, rows) => call(`/assemblies/${assemblyId}/import`, { rows });
 export const getSubmissions = (assemblyId) => call(`/assemblies/${assemblyId}/submissions`);
 // Just enough to tell people apart. The full answers come only for the one who is chosen.
 export const searchMembers = (assemblyId, name) => call(`/assemblies/${assemblyId}/members?search=${encodeURIComponent(name)}`);
