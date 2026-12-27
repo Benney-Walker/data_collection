@@ -6,6 +6,7 @@ import Header from './Header.jsx';
 import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
 import { matches, recordMatches } from './search.js';
+import { downloadXlsx } from './xlsx.js';
 import { useRecords } from './useRecords.js';
 import { go, push, useHash } from './useHash.js';
 
@@ -49,7 +50,7 @@ export default function Admin() {
   }
 
   // Always fetches again, so the file has everything saved up to now.
-  async function download(assembly) {
+  async function download(assembly, save) {
     setDownloading(assembly.id);
     setMsg(null);
     try {
@@ -58,7 +59,7 @@ export default function Admin() {
         setMsg({ text: `Nothing has been collected for ${assembly.name} yet.` });
         return;
       }
-      downloadCsv(assembly.name, entries);
+      save(assembly.name, entries);
       setMsg({ ok: true, text: `Downloaded ${members(entries.length)} for ${assembly.name}.` });
     } catch (err) {
       setMsg({ text: err.message });
@@ -73,10 +74,13 @@ export default function Admin() {
     window.scrollTo(0, 0);
   }
 
-  const downloadButton = (a) => (
-    <button type="button" disabled={downloading === a.id} aria-label={`Download CSV for ${a.name}`} onClick={() => download(a)}>
-      {downloading === a.id ? 'Downloading…' : 'Download CSV'}
-    </button>
+  const downloadButtons = (a) => (
+    <div className="downloads">
+      <button type="button" disabled={downloading === a.id} aria-label={`Download Excel for ${a.name}`} onClick={() => download(a, downloadXlsx)}>
+        {downloading === a.id ? 'Downloading…' : 'Download Excel'}
+      </button>
+      <button type="button" className="link" disabled={downloading === a.id} aria-label={`Download CSV for ${a.name}`} onClick={() => download(a, downloadCsv)}>Download CSV</button>
+    </div>
   );
 
   // Typing stays smooth because the results may follow a moment later.
@@ -98,7 +102,7 @@ export default function Admin() {
               <button type="button" className="link" onClick={() => go(-1)}>All assemblies</button>
               <AssemblyName key={open.id} assembly={open} as="h1" onRenamed={renamed} />
             </div>
-            {downloadButton(open)}
+            {downloadButtons(open)}
           </>
         ) : (
           <>
@@ -129,7 +133,7 @@ export default function Admin() {
             <AssemblyName assembly={a} as="h2" onRenamed={renamed} />
             <p className="count"><b>{records[a.id]?.length ?? '–'}</b> {records[a.id]?.length === 1 ? 'member' : 'members'}</p>
             <button type="button" className="quiet" aria-label={`View records for ${a.name}`} onClick={() => show(a.id)}>View records</button>
-            {downloadButton(a)}
+            {downloadButtons(a)}
           </li>
         ))}</ul>}
         {(open || q) && list?.length > 0 && (
