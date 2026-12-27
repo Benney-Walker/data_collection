@@ -1,4 +1,4 @@
-const today = () => new Date().toISOString().slice(0, 10);
+import { today } from './questions.js';
 
 const Label = ({ q }) => <>{q.label.replace(' *', '')}{q.required && <span aria-hidden="true"> *</span>}</>;
 
@@ -29,7 +29,7 @@ export default function Question({ q, data, onChange }) {
   } else if (q.type === 'date') {
     input = <input type="date" min={(q.notBefore && data[q.notBefore]) || '1900-01-01'} max={q.past ? today() : '2100-01-01'} {...props} />;
   } else {
-    input = <input type={q.type ?? 'text'} maxLength={200} autoComplete="off" list={q.suggest && `${q.id}-list`} {...props} />;
+    input = <input type={q.type ?? 'text'} pattern={q.required ? '.*\\S.*' : undefined} maxLength={200} autoComplete="off" list={q.suggest && `${q.id}-list`} {...props} />;
   }
   return (
     <label className="field"><Label q={q} />

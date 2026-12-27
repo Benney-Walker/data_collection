@@ -7,17 +7,25 @@ import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
 import { matches, recordMatches } from './search.js';
 import { useRecords } from './useRecords.js';
+import { go, push, useHash } from './useHash.js';
 
 const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
+
+// The assembly whose records are open is named in the address, as #assembly-3.
+const openIn = (hash) => /^assembly-(\d+)$/.exec(hash)?.[1] ?? null;
 
 export default function Admin() {
   const { list, records, error, updated, load } = useRecords();
   const [name, setName] = useState('');
-  const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState(null);
+  const openId = openIn(useHash());
+  // A search and a message belong to the screen they were made on.
+  const [search, setSearch] = useState({ on: null, text: '' });
+  const query = search.on === openId ? search.text : '';
   const [adding, setAdding] = useState(false);
   const [downloading, setDownloading] = useState(null);
-  const [msg, setMsg] = useState(null);
+  const [message, setMessage] = useState(null);
+  const msg = message?.on === openId ? message : null;
+  const setMsg = (m) => setMessage(m && { ...m, on: openId });
 
   async function add(e) {
     e.preventDefault();
@@ -60,9 +68,8 @@ export default function Admin() {
   }
 
   function show(id) {
-    setOpenId(id);
-    setQuery('');
     setMsg(null);
+    push(`assembly-${id}`);
     window.scrollTo(0, 0);
   }
 
@@ -74,7 +81,7 @@ export default function Admin() {
 
   // Typing stays smooth because the results may follow a moment later.
   const q = useDeferredValue(query.trim());
-  const open = list?.find((a) => a.id === openId);
+  const open = list?.find((a) => String(a.id) === openId);
   const found = useMemo(() => (open ? [open] : list ?? [])
     .flatMap((a) => (records[a.id] ?? []).map((entry, i) => ({ key: `${a.id}-${i}`, assembly: a, entry, time: Date.parse(entry.createdAt) })))
     .filter(({ entry }) => !q || recordMatches(entry.data, q))
@@ -88,7 +95,7 @@ export default function Admin() {
         {open ? (
           <>
             <div className="title">
-              <button type="button" className="link" onClick={() => show(null)}>All assemblies</button>
+              <button type="button" className="link" onClick={() => go(-1)}>All assemblies</button>
               <AssemblyName key={open.id} assembly={open} as="h1" onRenamed={renamed} />
             </div>
             {downloadButton(open)}
@@ -112,7 +119,7 @@ export default function Admin() {
         {list?.length > 0 && (
           <div className="search">
             <label className="field">{open ? `Search members in ${open.name}` : 'Search assemblies and members'}
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+              <input type="search" value={query} onChange={(e) => setSearch({ on: openId, text: e.target.value })} autoComplete="off" />
             </label>
             {updated && <p className="hint">New records appear by themselves. Last checked {updated.toLocaleTimeString('en-GB')}.</p>}
           </div>

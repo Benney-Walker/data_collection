@@ -52,3 +52,4 @@ export const steps = [
 
 export const isShown = (question, data) => !question.showIf || data[question.showIf] === 'Yes';
 export const initialData = () => Object.fromEntries(columns.filter((c) => c.initial).map((c) => [c.id, c.initial]));
+export const today = () => new Date().toISOString().slice(0, 10);
