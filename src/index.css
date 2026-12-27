@@ -58,7 +58,7 @@ main.wrap, form.wrap { padding-block: 24px 40px; }
 .cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 20px; }
 .cards li { display: flex; flex-direction: column; gap: 16px; padding: 24px; border-radius: 24px; background: #fff; }
 .cards h2 { font-size: 1.5rem; line-height: 1.15; }
-.cards button { margin-top: auto; }
+.cards li > button { margin-top: auto; }
 .count b { font-size: 4rem; line-height: 1; color: var(--plum); margin-right: 6px; }
 @media (min-width: 700px) {
   .collect .wrap { max-width: 880px; }
@@ -76,7 +76,7 @@ main.wrap, form.wrap { padding-block: 24px 40px; }
 .admin .top .title + button { background: #fff; color: var(--plum); }
 .search { margin-bottom: 24px; }
 .search .hint { margin-top: 8px; }
-.cards button + button { margin-top: -6px; }
+.cards li > button + button { margin-top: -6px; }
 .cards + section { margin-top: 32px; }
 .found { margin-bottom: 14px; font-size: 1.35rem; }
 .records { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
@@ -90,3 +90,12 @@ main.wrap, form.wrap { padding-block: 24px 40px; }
 .records dt { font-size: .875rem; color: var(--muted); }
 .records dd { margin: 0; font-weight: 600; }
 @media (min-width: 700px) { .records summary { grid-template-columns: 5fr 6fr auto; align-items: center; } }
+
+.name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.name .link { padding-block: 8px; font-size: .95rem; }
+.cards .name { justify-content: space-between; }
+.cards .name .link { margin: 0; color: var(--plum); }
+.rename { display: grid; gap: 12px; max-width: 520px; }
+.rename .msg { margin: 0; }
+.rename div { display: flex; flex-wrap: wrap; gap: 10px; }
+.rename button { flex: 1 1 110px; margin: 0; padding-inline: 14px; }

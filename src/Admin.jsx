@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { addAssembly, getSubmissions } from './api.js';
 import { downloadCsv } from './csv.js';
+import AssemblyName from './AssemblyName.jsx';
 import Header from './Header.jsx';
 import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
@@ -32,6 +33,11 @@ export default function Admin() {
     } finally {
       setAdding(false);
     }
+  }
+
+  async function renamed(from, to) {
+    setMsg({ ok: true, text: `Changed ${from} to ${to}.` });
+    await load();
   }
 
   // Always fetches again, so the file has everything saved up to now.
@@ -83,7 +89,7 @@ export default function Admin() {
           <>
             <div className="title">
               <button type="button" className="link" onClick={() => show(null)}>All assemblies</button>
-              <h1>{open.name}</h1>
+              <AssemblyName key={open.id} assembly={open} as="h1" onRenamed={renamed} />
             </div>
             {downloadButton(open)}
           </>
@@ -113,7 +119,7 @@ export default function Admin() {
         )}
         {!open && cards.length > 0 && <ul className="cards">{cards.map((a) => (
           <li key={a.id}>
-            <h2>{a.name}</h2>
+            <AssemblyName assembly={a} as="h2" onRenamed={renamed} />
             <p className="count"><b>{records[a.id]?.length ?? '–'}</b> {records[a.id]?.length === 1 ? 'member' : 'members'}</p>
             <button type="button" className="quiet" aria-label={`View records for ${a.name}`} onClick={() => show(a.id)}>View records</button>
             {downloadButton(a)}
