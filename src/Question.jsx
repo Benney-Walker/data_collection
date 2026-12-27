@@ -1,4 +1,4 @@
-import { today } from './questions.js';
+import DateField from './DateField.jsx';
 
 const Label = ({ q }) => <>{q.label.replace(' *', '')}{q.required && <span aria-hidden="true"> *</span>}</>;
 
@@ -21,13 +21,12 @@ function Pair({ q, value, onChange }) {
 export default function Question({ q, data, onChange }) {
   const value = data[q.id] ?? '';
   if (q.options?.length === 2) return <Pair q={q} value={value} onChange={onChange} />;
+  if (q.type === 'date') return <DateField q={q} data={data} onChange={onChange} label={<Label q={q} />} />;
 
   const props = { value, required: q.required, onChange: (e) => onChange(e.target.value) };
   let input;
   if (q.options) {
     input = <select {...props}><option value="">Choose…</option>{[...q.options, ...(value && !q.options.includes(value) ? [value] : [])].map((o) => <option key={o}>{o}</option>)}</select>;
-  } else if (q.type === 'date') {
-    input = <input type="date" min={(q.notBefore && data[q.notBefore]) || '1900-01-01'} max={q.past ? today() : '2100-01-01'} {...props} />;
   } else {
     input = <input type={q.type ?? 'text'} pattern={q.required ? '.*\\S.*' : undefined} maxLength={200} autoComplete="off" list={q.suggest && `${q.id}-list`} {...props} />;
   }

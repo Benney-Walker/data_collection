@@ -157,3 +157,21 @@ main.wrap, form.wrap { padding-block: 24px 40px; }
 .duplicates .tick { align-items: center; min-height: 44px; margin-right: 12px; }
 .confirm { margin-top: 16px; padding: 16px; border: 2px solid #9b1c0c; border-radius: 14px; }
 .confirm p + p { margin-top: 8px; }
+
+.date label { display: block; }
+.date label small { font-size: .85rem; font-weight: 400; color: var(--muted); }
+.date > div { display: flex; gap: 8px; }
+.date > div > input { flex: 1; }
+.calendar { position: relative; flex: none; display: grid; place-items: center; width: 52px; height: 52px; margin-top: 6px; border: 1px solid var(--plum); border-radius: 14px; background: #fff; color: var(--plum); overflow: hidden; }
+.calendar input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+.calendar input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+.calendar:hover { background: #f5d6e1; }
+.calendar:focus-within { outline: 3px solid #f2a900; outline-offset: 2px; }
+.date p { margin-top: 4px; font-size: .95rem; }
+.date p:empty { display: none; }
+.words { font-weight: 700; color: var(--plum); }
+.wrong { font-weight: 600; color: #9b1c0c; }
+.move { display: grid; gap: 12px; max-width: 520px; padding: 4px 18px 12px; }
+p.move { display: block; }
+.move .msg { margin: 0; }
+.move div { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getMember, submit, updateMember } from './api.js';
 import { after, answers, canUndo, isStarted, isUpdate, mergeLatest, nameOf, open, readDraft, splitName, writeDraft } from './draft.js';
-import { isShown, steps, today } from './questions.js';
+import { dateProblem } from './dates.js';
+import { isShown, steps } from './questions.js';
 import Header from './Header.jsx';
 import LoadState from './LoadState.jsx';
 import MemberSearch from './MemberSearch.jsx';
@@ -24,7 +25,7 @@ function goTo(screen) {
 // Forward can't skip past a question that must be answered or put right first.
 const isBlocked = (data) => (q) => {
   const v = (data[q.id] ?? '').trim();
-  return isShown(q, data) && (v ? (q.type === 'email' && !v.includes('@')) || (q.past && v > today()) : q.required);
+  return isShown(q, data) && (v ? (q.type === 'email' && !v.includes('@')) || (q.type === 'date' && dateProblem(q, data) !== '') : q.required);
 };
 
 export default function Collect() {

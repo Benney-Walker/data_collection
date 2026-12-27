@@ -1,5 +1,5 @@
-import { useDeferredValue, useMemo, useState } from 'react';
-import { addAssembly, getSubmissions } from './api.js';
+import { useCallback, useDeferredValue, useMemo, useState } from 'react';
+import { addAssembly, getSubmissions, moveMember } from './api.js';
 import { downloadCsv } from './csv.js';
 import AssemblyName from './AssemblyName.jsx';
 import Duplicates from './Duplicates.jsx';
@@ -53,6 +53,19 @@ export default function Admin() {
     await load();
   }
 
+  const move = useCallback(async (entry, from, to) => {
+    const name = [entry.data.firstName, entry.data.lastName].filter(Boolean).join(' ');
+    const { duplicate } = await moveMember(entry.id, from.id, to.id);
+    await load();
+    setMessage({
+      on: openIn(window.location.hash.slice(1)),
+      ok: true,
+      text: `Moved ${name} from ${from.name} to ${to.name}.${duplicate ? ` Someone with the same name and date of birth is already in ${to.name}, so check the duplicates there.` : ''}`,
+      undo: [entry, to, from],
+    });
+    window.scrollTo(0, 0);
+  }, [load]);
+
   // Always fetches again, so the file has everything saved up to now.
   async function download(assembly, save) {
     setDownloading(assembly.id);
@@ -69,6 +82,15 @@ export default function Admin() {
       setMsg({ text: err.message });
     } finally {
       setDownloading(null);
+    }
+  }
+
+  async function undoMove() {
+    setMsg({ ...msg, undo: null });
+    try {
+      await move(...msg.undo);
+    } catch (err) {
+      setMsg({ text: err.message });
     }
   }
 
@@ -109,7 +131,7 @@ export default function Admin() {
   const q = useDeferredValue(query.trim());
   const open = list?.find((a) => String(a.id) === openId);
   const found = useMemo(() => (open ? [open] : list ?? [])
-    .flatMap((a) => (records[a.id] ?? []).map((entry, i) => ({ key: `${a.id}-${i}`, assembly: a, entry, time: Date.parse(entry.createdAt) })))
+    .flatMap((a) => (records[a.id] ?? []).map((entry, i) => ({ key: entry.id ?? `${a.id}-${i}`, assembly: a, entry, time: Date.parse(entry.createdAt) })))
     .filter(({ entry }) => !q || recordMatches(entry.data, q))
     .sort((a, b) => b.time - a.time), [open, list, records, q]);
   const cards = (list ?? []).filter((a) => !q || matches(a.name, q));
@@ -147,7 +169,7 @@ export default function Admin() {
         )}
       </Header>
       <main className="wrap">
-        {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}</p>}
+        {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}{msg.undo && <> <button type="button" className="link" onClick={undoMove}>Undo</button></>}</p>}
         <LoadState list={list} error={error} load={load} />
         {groups?.length > 0 && (
           <div className="notice">
@@ -176,7 +198,7 @@ export default function Admin() {
         {(open || q) && list?.length > 0 && (
           <section>
             <h2 className="found">{loading ? 'Loading records…' : q ? `${members(found.length)} found` : `${members(found.length)} collected`}</h2>
-            <Records key={`${openId}-${q}`} items={found} showAssembly={!open} />
+            <Records key={`${openId}-${q}`} items={found} showAssembly={!open} assemblies={list} onMove={move} />
           </section>
         )}
       </main>
