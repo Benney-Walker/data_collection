@@ -12,7 +12,7 @@ async function call(path, body, method = 'POST') {
     throw new Error('Could not reach the server. Check your connection and try again.');
   }
   const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(json.error ?? 'Something went wrong on the server. Try again.');
+  if (!res.ok) throw Object.assign(new Error(json.error ?? 'Something went wrong on the server. Try again.'), { status: res.status });
   return json;
 }
 
@@ -21,3 +21,7 @@ export const addAssembly = (name) => call('/assemblies', { name });
 export const renameAssembly = (id, name) => call(`/assemblies/${id}`, { name }, 'PUT');
 export const submit = (submission) => call('/submissions', submission);
 export const getSubmissions = (assemblyId) => call(`/assemblies/${assemblyId}/submissions`);
+// Just enough to tell people apart. The full answers come only for the one who is chosen.
+export const searchMembers = (assemblyId, name) => call(`/assemblies/${assemblyId}/members?search=${encodeURIComponent(name)}`);
+export const getMember = (id) => call(`/submissions/${id}`);
+export const updateMember = (id, version, data) => call(`/submissions/${id}`, { version, data }, 'PUT');

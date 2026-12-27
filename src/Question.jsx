@@ -25,7 +25,7 @@ export default function Question({ q, data, onChange }) {
   const props = { value, required: q.required, onChange: (e) => onChange(e.target.value) };
   let input;
   if (q.options) {
-    input = <select {...props}><option value="">Choose…</option>{q.options.map((o) => <option key={o}>{o}</option>)}</select>;
+    input = <select {...props}><option value="">Choose…</option>{[...q.options, ...(value && !q.options.includes(value) ? [value] : [])].map((o) => <option key={o}>{o}</option>)}</select>;
   } else if (q.type === 'date') {
     input = <input type="date" min={(q.notBefore && data[q.notBefore]) || '1900-01-01'} max={q.past ? today() : '2100-01-01'} {...props} />;
   } else {
