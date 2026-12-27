@@ -2,6 +2,7 @@ import { useDeferredValue, useMemo, useState } from 'react';
 import { addAssembly, getSubmissions } from './api.js';
 import { downloadCsv } from './csv.js';
 import AssemblyName from './AssemblyName.jsx';
+import Duplicates from './Duplicates.jsx';
 import Header from './Header.jsx';
 import Import from './Import.jsx';
 import LoadState from './LoadState.jsx';
@@ -13,11 +14,12 @@ import { go, push, useHash } from './useHash.js';
 
 const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
-// The assembly whose records are open is named in the address, as #assembly-3. Its upload screen is #import-3.
-const openIn = (hash) => /^(?:assembly|import)-(\d+)$/.exec(hash)?.[1] ?? null;
+// The assembly whose records are open is named in the address, as #assembly-3. Its upload screen is #import-3 and its
+// duplicates are #duplicates-3. #duplicates alone shows those of every assembly.
+const openIn = (hash) => /^(?:assembly|import|duplicates)-(\d+)$/.exec(hash)?.[1] ?? null;
 
 export default function Admin() {
-  const { list, records, error, updated, load } = useRecords();
+  const { list, records, duplicates, error, updated, load } = useRecords();
   const [name, setName] = useState('');
   const hash = useHash();
   const openId = openIn(hash);
@@ -84,6 +86,12 @@ export default function Admin() {
     window.scrollTo(0, 0);
   }
 
+  function showDuplicates() {
+    setMsg(null);
+    push(openId === null ? 'duplicates' : `duplicates-${openId}`);
+    window.scrollTo(0, 0);
+  }
+
   const uploadButton = (a, className) => (
     <button type="button" className={className} aria-label={`Upload Excel records to ${a.name}`} onClick={() => upload(a.id)}>Upload Excel</button>
   );
@@ -108,6 +116,11 @@ export default function Admin() {
   const loading = (open ? [open] : list ?? []).some((a) => !records[a.id]);
 
   if (open && hash.startsWith('import-')) return <Import key={open.id} assembly={open} saved={records[open.id]} error={error} load={load} />;
+
+  const groups = open ? duplicates?.filter((g) => g.assemblyId === open.id) : duplicates;
+  if (hash === 'duplicates' || (open && hash.startsWith('duplicates-'))) {
+    return <Duplicates key={hash} groups={list && groups} assemblies={list ?? []} open={open} error={error} load={load} />;
+  }
 
   return (
     <div className="admin">
@@ -136,6 +149,12 @@ export default function Admin() {
       <main className="wrap">
         {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}</p>}
         <LoadState list={list} error={error} load={load} />
+        {groups?.length > 0 && (
+          <div className="notice">
+            <p><b>{groups.length} possible {groups.length === 1 ? 'duplicate' : 'duplicates'}</b> to check: same name, date of birth and assembly.</p>
+            <button type="button" onClick={showDuplicates}>Check duplicates</button>
+          </div>
+        )}
         {list?.length === 0 && <p className="msg">No assemblies yet. Add the first one above.</p>}
         {list?.length > 0 && (
           <div className="search">

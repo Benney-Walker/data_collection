@@ -58,9 +58,10 @@ function readCell(column, { text, isDate }) {
   return { value: text, raw: text };
 }
 
-// The same row of the same sheet always gets the same id in an assembly, so it can only be saved there once.
-async function idFor(assemblyId, raw) {
-  const bytes = new TextEncoder().encode(JSON.stringify([String(assemblyId), ...raw]));
+// The same row of the same sheet always gets the same id in an assembly, so uploading a file again doesn't save it again.
+// `copy` tells identical rows of one sheet apart: 0 for the first, whose id must never change, then 1, 2 and so on.
+async function idFor(assemblyId, raw, copy) {
+  const bytes = new TextEncoder().encode(JSON.stringify([String(assemblyId), ...raw, ...(copy ? [copy] : [])]));
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)).slice(0, 16);
   hash[6] = (hash[6] & 0x0f) | 0x80;
   hash[8] = (hash[8] & 0x3f) | 0x80;
@@ -104,8 +105,13 @@ export async function readMembers(bytes, assemblyId) {
     if (['firstName', 'middleName', 'lastName', 'dateOfBirth', 'phone'].some((id) => read[id])) rows.push({ number, read });
     else if (other || Object.keys(read).length) empty.push(number);
   }
+  const copies = new Map();
   await Promise.all(rows.map(async (row) => {
-    row.id = await idFor(assemblyId, columns.map((c) => row.read[c.id]?.raw ?? ''));
+    const raw = columns.map((c) => row.read[c.id]?.raw ?? '');
+    const key = JSON.stringify(raw);
+    const copy = copies.get(key) ?? 0;
+    copies.set(key, copy + 1);
+    row.id = await idFor(assemblyId, raw, copy);
   }));
 
   // When Excel reads DD/MM/YYYY month first, 26/06/1997 stays as text but 05/03/1963 quietly becomes 3 May.
@@ -122,7 +128,6 @@ const sorted = (s) => s.split(' ').filter(Boolean).sort().join(' ');
 const nameKeys = (d) => [...new Set([`a ${sorted(namesOf(d))}`, `b ${sorted(`${namesOf(d)} ${plain(d.middleName ?? '')}`)}`])];
 const middlesDiffer = (a, b) => plain(a.middleName ?? '') && plain(b.middleName ?? '') && nameKeys(a)[1] !== nameKeys(b)[1]
   && plain(a.middleName) !== plain(b.middleName);
-const sameDay = (a, b) => Boolean(a && b) && (a === b || swap(a) === b);
 
 function indexByName(people) {
   const index = new Map();
@@ -131,7 +136,8 @@ function indexByName(people) {
 }
 
 // What each row holds and what stands in the way of saving it.
-// answers: { [row number]: { [field]: value } }, orders: { "row.field": 'read' | 'swapped' }, wanted: row numbers to add although they look saved.
+// answers: { [row number]: { [field]: value } }, orders: { "row.field": 'read' | 'swapped' }, wanted: { [row number]: whether to
+// save a row that matches someone }. Without a choice, a duplicate is saved for the admin to decide on later, and a different birth date is left out.
 export function review(sheet, { answers, orders, wanted }, saved) {
   const savedIds = new Set(saved.map((e) => e.id));
   const sheetIds = new Set(sheet.rows.map((r) => r.id));
@@ -170,20 +176,22 @@ export function review(sheet, { answers, orders, wanted }, saved) {
     }
     if (data.phone && !/^(0\d{9}|\+?233\d{9})$/.test(data.phone.replace(/[\s()-]/g, ''))) notes.push(`Phone may be wrong: ${data.phone}.`);
 
-    let status = 'new';
-    let match;
+    // The server's rule for duplicates is the same: matching names and the same birth date.
     const birth = data.dateOfBirth;
-    const alike = findSaved(data);
     const keys = nameKeys(data);
-    const before = keys.flatMap((k) => earlier.get(k) ?? []).find((r) => r.id === id || (sameDay(r.data.dateOfBirth, birth) && !middlesDiffer(r.data, data)));
+    const inFile = [...new Set(keys.flatMap((k) => earlier.get(k) ?? []))].filter((r) => !middlesDiffer(r.data, data));
+    // In one file, the same name with another birth date is someone else, unless only the day and month are swapped.
+    const alike = [...findSaved(data), ...inFile.filter((r) => birth && [birth, swap(birth)].includes(r.data.dateOfBirth))];
+    const twin = birth && alike.find((p) => p.data.dateOfBirth === birth);
+    let status = 'new';
     if (savedIds.has(id)) status = 'saved';
-    else if (before) [status, match] = ['repeated', before];
-    else if ((match = alike.find((e) => sameDay(e.data.dateOfBirth, birth)))) status = 'saved';
-    else if (alike.length) [status, match] = ['alike', alike[0]];
-    if (!before) for (const k of keys) earlier.set(k, [...(earlier.get(k) ?? []), { number, id, data }]);
+    else if (twin) status = 'duplicate';
+    else if (alike.length) status = 'alike';
+    const match = twin || alike[0];
+    for (const k of keys) earlier.set(k, [...(earlier.get(k) ?? []), { number, id, data }]);
 
-    const canAdd = status === 'alike' || (status === 'repeated' && before.id !== id);
-    const chosen = status === 'new' || (canAdd && Boolean(wanted[number]));
+    const canAdd = status === 'alike' || status === 'duplicate';
+    const chosen = status === 'new' || (canAdd && (wanted[number] ?? status === 'duplicate'));
     const missing = columns.some((c) => c.required && !data[c.id]);
     const undecided = doubts.some((d) => !d.order);
     return { number, id, data, doubts, questions, notes, status, match, canAdd, chosen, missing, ready: chosen && !missing && !undecided };

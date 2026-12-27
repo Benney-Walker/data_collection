@@ -5,7 +5,7 @@ import { labelOf, readMembers, review, showDate } from './importRows.js';
 import LoadState from './LoadState.jsx';
 import Question from './Question.jsx';
 import Records from './Records.jsx';
-import { go } from './useHash.js';
+import { go, push } from './useHash.js';
 
 const MAX_MB = 10;
 const BATCH = 1000; // the most rows the server takes at once
@@ -50,12 +50,13 @@ export default function Import({ assembly, saved, error, load }) {
     try {
       // Checks against what is saved right now, because collectors may have added people since the last refresh.
       const ready = review(sheet, choices, await getSubmissions(assembly.id)).filter((r) => r.ready);
+      const repeats = ready.filter((r) => r.status === 'duplicate').length;
       for (let i = 0; i < ready.length; i += BATCH) {
         added += (await importMembers(assembly.id, ready.slice(i, i + BATCH).map(({ id, data }) => ({ id, data })))).saved;
       }
-      setMsg({ ok: true, text: `Saved ${count(added, 'member')} to ${assembly.name}.` });
+      setMsg({ ok: true, text: `Saved ${count(added, 'member')} to ${assembly.name}.${repeats ? ` ${count(repeats, 'possible duplicate')} to check.` : ''}`, repeats });
     } catch (err) {
-      setMsg({ text: `${added ? `Saved ${count(added, 'member')}, then stopped. ` : ''}${err.message} You can press Save again. Nobody is added twice.` });
+      setMsg({ text: `${added ? `Saved ${count(added, 'member')}, then stopped. ` : ''}${err.message} You can press Save again. No row is added twice.` });
     }
     await load();
     setBusy('');
@@ -64,7 +65,26 @@ export default function Import({ assembly, saved, error, load }) {
 
   const answer = (number, id, value) => setChoices((c) => ({ ...c, answers: { ...c.answers, [number]: { ...c.answers[number], [id]: value } } }));
   const setOrders = (orders) => setChoices((c) => ({ ...c, orders: { ...c.orders, ...orders } }));
-  const want = (number, on) => setChoices((c) => ({ ...c, wanted: { ...c.wanted, [number]: on } }));
+  const wantAll = (some, on) => setChoices((c) => ({ ...c, wanted: { ...c.wanted, ...Object.fromEntries(some.map((r) => [r.number, on])) } }));
+
+  const whose = ({ match }) => (match.number ? `Row ${match.number}, ${nameOf(match.data)},` : `${nameOf(match.data)}, already saved,`);
+  const ticks = (some) => (
+    <ul className="checks">{some.map((row) => (
+      <li key={row.number}>
+        <label className="tick">
+          <input type="checkbox" checked={row.chosen} onChange={(e) => wantAll([row], e.target.checked)} />
+          <span>
+            <Who row={row} />
+            <small>
+              {row.status === 'duplicate'
+                ? `${whose(row)} was also born ${showDate(row.data.dateOfBirth)}.`
+                : `${whose(row)} has date of birth ${row.match.data.dateOfBirth ? showDate(row.match.data.dateOfBirth) : 'unknown'}. This row has ${row.data.dateOfBirth ? showDate(row.data.dateOfBirth) : 'none'}.`}
+            </small>
+          </span>
+        </label>
+      </li>
+    ))}</ul>
+  );
 
   const picker = (
     <label className={`file ${busy ? 'off' : ''}`}>
@@ -83,8 +103,9 @@ export default function Import({ assembly, saved, error, load }) {
     const asking = active.filter((r) => r.questions.length);
     const missing = active.filter((r) => r.missing).length;
     const known = rows.filter((r) => r.status === 'saved');
-    const alike = rows.filter((r) => r.canAdd);
-    const repeated = rows.filter((r) => r.status === 'repeated' && !r.canAdd);
+    const alike = rows.filter((r) => r.status === 'alike');
+    const twins = rows.filter((r) => r.status === 'duplicate');
+    const twinsReady = ready.filter((r) => r.status === 'duplicate').length;
     const noted = active.filter((r) => r.notes.length);
     const example = doubts.find((d) => d.column.id === 'dateOfBirth') ?? doubts[0];
 
@@ -96,9 +117,9 @@ export default function Import({ assembly, saved, error, load }) {
             <li>{count(ready.length, 'member')} ready to save</li>
             {undecided > 0 && <li>{count(undecided, 'date')} to check</li>}
             {missing > 0 && <li>{count(missing, 'member')} with a required answer missing</li>}
-            {alike.length > 0 && <li>{count(alike.length, 'member')} who may be saved already</li>}
-            {known.length > 0 && <li>{count(known.length, 'member')} already saved, so left out</li>}
-            {repeated.length > 0 && <li>{count(repeated.length, 'row')} repeated in the file, so left out: {repeated.map((r) => r.number).join(', ')}</li>}
+            {twins.length > 0 && <li>{count(twins.length, 'possible duplicate')}</li>}
+            {alike.length > 0 && <li>{count(alike.length, 'member')} with the same name as someone, but another date of birth</li>}
+            {known.length > 0 && <li>{count(known.length, 'row')} already uploaded, so left out</li>}
             {sheet.empty.length > 0 && <li>{count(sheet.empty.length, 'row')} with no name, birth date or phone, so left out: {sheet.empty.join(', ')}</li>}
             {sheet.ignored.length > 0 && <li>Not a member sheet column, so not saved: {sheet.ignored.join(', ')}</li>}
           </ul>
@@ -154,26 +175,23 @@ export default function Import({ assembly, saved, error, load }) {
           </section>
         )}
 
+        {twins.length > 0 && (
+          <section className="panel">
+            <h2>{count(twins.length, 'possible duplicate')}</h2>
+            <p>These have the same name and date of birth as someone in this assembly or higher up in the file. They will be saved, and then you choose which to keep under “Check duplicates”. Untick anyone you don’t want to save.</p>
+            <div className="actions">
+              <button type="button" className="quiet" onClick={() => wantAll(twins, false)}>Leave them all out</button>
+              <button type="button" className="quiet" onClick={() => wantAll(twins, true)}>Save them all</button>
+            </div>
+            {ticks(twins)}
+          </section>
+        )}
+
         {alike.length > 0 && (
           <section className="panel">
-            <h2>{count(alike.length, 'member')} may be saved already</h2>
-            <p>They are left out unless you tick them.</p>
-            <ul className="checks">{alike.map((row) => (
-              <li key={row.number}>
-                <label className="tick">
-                  <input type="checkbox" checked={Boolean(choices.wanted[row.number])} onChange={(e) => want(row.number, e.target.checked)} />
-                  <span>
-                    <Who row={row} />
-                    <small>
-                      {row.status === 'repeated'
-                        ? `Row ${row.match.number} has the same name and date of birth.`
-                        : `${nameOf(row.match.data)} is saved with date of birth ${row.match.data.dateOfBirth ? showDate(row.match.data.dateOfBirth) : 'unknown'}. This row has ${row.data.dateOfBirth ? showDate(row.data.dateOfBirth) : 'none'}.`}
-                      {' '}Tick to add as a different person.
-                    </small>
-                  </span>
-                </label>
-              </li>
-            ))}</ul>
+            <h2>{count(alike.length, 'member')} with another date of birth</h2>
+            <p>Someone has the same name but a different date of birth. They are left out unless you tick them.</p>
+            {ticks(alike)}
           </section>
         )}
 
@@ -190,6 +208,7 @@ export default function Import({ assembly, saved, error, load }) {
             <button type="button" disabled={Boolean(busy) || undecided > 0 || !ready.length} onClick={save}>
               {busy === 'saving' ? 'Saving…' : `Save ${count(ready.length + (undecided ? active.filter((r) => !r.missing && !r.ready).length : 0), 'member')}`}
             </button>
+            {twinsReady > 0 && <p className="hint">This includes {count(twinsReady, 'possible duplicate')}.</p>}
             {undecided > 0 && <p className="hint">Check the {count(undecided, 'date')} above first.</p>}
             {missing > 0 && <p className="hint">{count(missing, 'member')} will be left out until the missing answers are filled in.</p>}
           </div>
@@ -216,7 +235,7 @@ export default function Import({ assembly, saved, error, load }) {
         {picker}
       </Header>
       <main className="wrap import">
-        {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}</p>}
+        {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text} {msg.repeats > 0 && <button type="button" className="link" onClick={() => { push(`duplicates-${assembly.id}`); window.scrollTo(0, 0); }}>Check duplicates</button>}</p>}
         {!sheet && <p className="msg">Choose an Excel file with the same headings as the member sheet. You will see what was read before anything is saved.</p>}
         {body}
       </main>

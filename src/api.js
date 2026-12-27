@@ -26,3 +26,6 @@ export const getSubmissions = (assemblyId) => call(`/assemblies/${assemblyId}/su
 export const searchMembers = (assemblyId, name) => call(`/assemblies/${assemblyId}/members?search=${encodeURIComponent(name)}`);
 export const getMember = (id) => call(`/submissions/${id}`);
 export const updateMember = (id, version, data) => call(`/submissions/${id}`, { version, data }, 'PUT');
+export const getDuplicates = () => call('/duplicates');
+// Deletes the removed ones and remembers that the kept ones are different people. Both are lists of { id, version }.
+export const resolveDuplicates = (keep, remove) => call('/duplicates/resolve', { keep, remove });

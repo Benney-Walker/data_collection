@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { getAssemblies, getSubmissions } from './api.js';
+import { getAssemblies, getDuplicates, getSubmissions } from './api.js';
 
 const EVERY = 10_000;
 
@@ -13,10 +13,12 @@ function merge(old, fresh) {
 }
 
 // The assemblies and every record saved so far, refreshed every few seconds while the page is on screen.
+// `duplicates` holds the groups the admin hasn't decided on yet, or null until they load.
 // A failed refresh keeps what is already showing. Assemblies whose records haven't loaded yet have none in `records`.
 export function useRecords() {
   const [list, setList] = useState(null);
   const [records, setRecords] = useState({});
+  const [duplicates, setDuplicates] = useState(null);
   const [error, setError] = useState('');
   const [updated, setUpdated] = useState(null);
 
@@ -24,13 +26,14 @@ export function useRecords() {
     try {
       const assemblies = await getAssemblies();
       setList((old) => merge(old, assemblies));
-      const results = await Promise.allSettled(assemblies.map((a) => getSubmissions(a.id)));
+      const [found, ...results] = await Promise.allSettled([getDuplicates(), ...assemblies.map((a) => getSubmissions(a.id))]);
+      setDuplicates((old) => merge(old, found.value) ?? null);
       setRecords((old) => {
         const next = Object.fromEntries(assemblies.map((a, i) => [a.id, merge(old[a.id], results[i].value)]));
         const ids = Object.keys(next);
         return ids.length === Object.keys(old).length && ids.every((id) => next[id] === old[id]) ? old : next;
       });
-      const failed = results.find((r) => r.status === 'rejected');
+      const failed = [...results, found].find((r) => r.status === 'rejected');
       if (failed) throw failed.reason;
       setError('');
       setUpdated(new Date());
@@ -56,5 +59,5 @@ export function useRecords() {
     };
   }, [load]);
 
-  return { list, records, error, updated, load };
+  return { list, records, duplicates, error, updated, load };
 }
