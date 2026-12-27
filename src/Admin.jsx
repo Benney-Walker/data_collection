@@ -5,6 +5,7 @@ import AssemblyName from './AssemblyName.jsx';
 import Duplicates from './Duplicates.jsx';
 import Header from './Header.jsx';
 import Import from './Import.jsx';
+import Kids from './Kids.jsx';
 import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
 import { matches, recordMatches } from './search.js';
@@ -15,7 +16,7 @@ import { go, push, useHash } from './useHash.js';
 const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
 // The assembly whose records are open is named in the address, as #assembly-3. Its upload screen is #import-3 and its
-// duplicates are #duplicates-3. #duplicates alone shows those of every assembly.
+// duplicates are #duplicates-3. #duplicates alone shows those of every assembly. #kids filters everyone by age and dedication.
 const openIn = (hash) => /^(?:assembly|import|duplicates)-(\d+)$/.exec(hash)?.[1] ?? null;
 
 export default function Admin() {
@@ -108,6 +109,12 @@ export default function Admin() {
     window.scrollTo(0, 0);
   }
 
+  function showKids() {
+    setMsg(null);
+    push('kids');
+    window.scrollTo(0, 0);
+  }
+
   function showDuplicates() {
     setMsg(null);
     push(openId === null ? 'duplicates' : `duplicates-${openId}`);
@@ -138,6 +145,8 @@ export default function Admin() {
   const loading = (open ? [open] : list ?? []).some((a) => !records[a.id]);
 
   if (open && hash.startsWith('import-')) return <Import key={open.id} assembly={open} saved={records[open.id]} error={error} load={load} />;
+
+  if (hash === 'kids') return <Kids list={list} records={records} error={error} load={load} />;
 
   // Always on the page, so sets that were kept by mistake can still be found.
   const groups = open ? duplicates?.filter((g) => g.assemblyId === open.id) : duplicates;
@@ -173,6 +182,12 @@ export default function Admin() {
       <main className="wrap">
         {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}{msg.undo && <> <button type="button" className="link" onClick={undoMove}>Undo</button></>}</p>}
         <LoadState list={list} error={error} load={load} />
+        {!open && list?.length > 0 && (
+          <div className="notice">
+            <p><b>Kids and dedications:</b> filter by dedicated or not, date of dedication and age.</p>
+            <button type="button" onClick={showKids}>Find kids</button>
+          </div>
+        )}
         {list?.length > 0 && (
           <div className="notice">
             <p>{!groups ? 'Looking for duplicates…' : undecided ? <><b>{undecided} possible {undecided === 1 ? 'duplicate' : 'duplicates'}</b> to check: same name, date of birth and assembly.</>

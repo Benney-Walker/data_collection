@@ -36,10 +36,10 @@ const widthOf = (s) => [...s].reduce((sum, ch) => sum + (/[MW@]/.test(ch) ? 1.7 
 
 // Same headings and order as the member sheet. Answers are text, so phone numbers keep their leading zero. Dates are
 // real dates shown with the month as a word, so day and month can't be mixed up.
-export function toXlsx(entries) {
-  const widths = columns.map((c) => widthOf(c.label) * 1.1);
-  const heading = columns.map((c, i) => cell(`${columnName(i)}1`, c.label, HEADING)).join('');
-  const rows = entries.map(({ data }, r) => columns.map((c, i) => {
+export function toXlsx(entries, fields = columns) {
+  const widths = fields.map((c) => widthOf(c.label) * 1.1);
+  const heading = fields.map((c, i) => cell(`${columnName(i)}1`, c.label, HEADING)).join('');
+  const rows = entries.map(({ data }, r) => fields.map((c, i) => {
     const value = String(data[c.id] ?? '');
     if (!value) return '';
     const ref = `${columnName(i)}${r + 2}`;
@@ -49,7 +49,7 @@ export function toXlsx(entries) {
   }).join(''));
 
   const cols = widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.min(w + 2.5, 255).toFixed(1)}" customWidth="1"/>`).join('');
-  const all = `A1:${columnName(columns.length - 1)}${rows.length + 1}`;
+  const all = `A1:${columnName(fields.length - 1)}${rows.length + 1}`;
   const files = {
     '[Content_Types].xml': `<Types xmlns="${PACKAGE}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TYPE}.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${TYPE}.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="${TYPE}.styles+xml"/></Types>`,
     '_rels/.rels': `<Relationships xmlns="${PACKAGE}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
@@ -62,4 +62,4 @@ export function toXlsx(entries) {
   return zipSync(Object.fromEntries(Object.entries(files).map(([path, xml]) => [path, strToU8(XML + xml)])));
 }
 
-export const downloadXlsx = (name, entries) => saveFile(name, 'xlsx', [toXlsx(entries)], `${TYPE}.sheet`);
+export const downloadXlsx = (name, entries, fields) => saveFile(name, 'xlsx', [toXlsx(entries, fields)], `${TYPE}.sheet`);

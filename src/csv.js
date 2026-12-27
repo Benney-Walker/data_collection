@@ -10,10 +10,10 @@ function cell(value) {
 
 // Same columns, headings and order as the member sheet. Dates stay YYYY-MM-DD, which the sheet accepts and which
 // Excel reads the same way everywhere. It would swap day and month in DD/MM/YYYY on a US-format computer.
-export function toCsv(entries) {
-  const rows = [columns.map((c) => c.label), ...entries.map((e) => columns.map((c) => e.data[c.id]))];
+export function toCsv(entries, fields = columns) {
+  const rows = [fields.map((c) => c.label), ...entries.map((e) => fields.map((c) => e.data[c.id]))];
   return rows.map((r) => r.map(cell).join(',')).join('\r\n');
 }
 
 // The leading mark makes Excel read accented letters correctly.
-export const downloadCsv = (name, entries) => saveFile(name, 'csv', ['\ufeff', toCsv(entries)], 'text/csv;charset=utf-8');
+export const downloadCsv = (name, entries, fields) => saveFile(name, 'csv', ['\ufeff', toCsv(entries, fields)], 'text/csv;charset=utf-8');
