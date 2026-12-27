@@ -1,85 +1,130 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { addAssembly, getSubmissions } from './api.js';
 import { downloadCsv } from './csv.js';
 import Header from './Header.jsx';
 import LoadState from './LoadState.jsx';
-import { useAssemblies } from './useAssemblies.js';
+import Records from './Records.jsx';
+import { matches, recordText } from './search.js';
+import { useRecords } from './useRecords.js';
 
-function AssemblyCard({ assembly, onMessage }) {
-  const [count, setCount] = useState(null);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => {
-    // If this fails the count stays a dash, and Download reports the problem.
-    getSubmissions(assembly.id).then((entries) => setCount(entries.length), () => {});
-  }, [assembly.id]);
-
-  // Always fetches again, so the file has everything saved up to now.
-  async function download() {
-    setBusy(true);
-    onMessage(null);
-    try {
-      const entries = await getSubmissions(assembly.id);
-      setCount(entries.length);
-      if (!entries.length) {
-        onMessage({ text: `Nothing has been collected for ${assembly.name} yet.` });
-        return;
-      }
-      downloadCsv(assembly.name, entries);
-      onMessage({ ok: true, text: `Downloaded ${entries.length} ${entries.length === 1 ? 'member' : 'members'} for ${assembly.name}.` });
-    } catch (err) {
-      onMessage({ text: err.message });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <li>
-      <h2>{assembly.name}</h2>
-      <p className="count"><b>{count ?? '–'}</b> {count === 1 ? 'member' : 'members'}</p>
-      <button type="button" disabled={busy} aria-label={`Download CSV for ${assembly.name}`} onClick={download}>{busy ? 'Downloading…' : 'Download CSV'}</button>
-    </li>
-  );
-}
+const members = (n) => `${n} ${n === 1 ? 'member' : 'members'}`;
 
 export default function Admin() {
-  const state = useAssemblies();
+  const { list, records, error, updated, load } = useRecords();
   const [name, setName] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [query, setQuery] = useState('');
+  const [openId, setOpenId] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const [downloading, setDownloading] = useState(null);
   const [msg, setMsg] = useState(null);
 
   async function add(e) {
     e.preventDefault();
-    setBusy(true);
+    setAdding(true);
     setMsg(null);
     try {
       const saved = await addAssembly(name);
       setName('');
       setMsg({ ok: true, text: `Added ${saved.name}.` });
-      await state.load();
+      await load();
     } catch (err) {
       setMsg({ text: err.message });
     } finally {
-      setBusy(false);
+      setAdding(false);
     }
   }
+
+  // Always fetches again, so the file has everything saved up to now.
+  async function download(assembly) {
+    setDownloading(assembly.id);
+    setMsg(null);
+    try {
+      const entries = await getSubmissions(assembly.id);
+      if (!entries.length) {
+        setMsg({ text: `Nothing has been collected for ${assembly.name} yet.` });
+        return;
+      }
+      downloadCsv(assembly.name, entries);
+      setMsg({ ok: true, text: `Downloaded ${members(entries.length)} for ${assembly.name}.` });
+    } catch (err) {
+      setMsg({ text: err.message });
+    } finally {
+      setDownloading(null);
+    }
+  }
+
+  function show(id) {
+    setOpenId(id);
+    setQuery('');
+    setMsg(null);
+    window.scrollTo(0, 0);
+  }
+
+  const downloadButton = (a) => (
+    <button type="button" disabled={downloading === a.id} aria-label={`Download CSV for ${a.name}`} onClick={() => download(a)}>
+      {downloading === a.id ? 'Downloading…' : 'Download CSV'}
+    </button>
+  );
+
+  const q = query.trim();
+  const open = list?.find((a) => a.id === openId);
+  const itemsOf = (a) => (records[a.id] ?? []).map((entry, i) => ({ key: `${a.id}-${i}`, assembly: a, entry }));
+  const all = (open ? [open] : list ?? []).flatMap(itemsOf);
+  const found = all
+    .filter(({ entry }) => !q || matches(recordText(entry.data), q))
+    .sort((a, b) => Date.parse(b.entry.createdAt) - Date.parse(a.entry.createdAt));
+  const cards = (list ?? []).filter((a) => !q || matches(a.name, q));
+  const loading = (open ? [open] : list ?? []).some((a) => !records[a.id]);
 
   return (
     <div className="admin">
       <Header>
-        <h1>Assemblies</h1>
-        <form className="add" onSubmit={add}>
-          <label className="field">Assembly name
-            <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
-          </label>
-          <button className="dark" disabled={busy}>{busy ? 'Adding…' : 'Add assembly'}</button>
-        </form>
+        {open ? (
+          <>
+            <div className="title">
+              <button type="button" className="link" onClick={() => show(null)}>All assemblies</button>
+              <h1>{open.name}</h1>
+            </div>
+            {downloadButton(open)}
+          </>
+        ) : (
+          <>
+            <h1>Assemblies</h1>
+            <form className="add" onSubmit={add}>
+              <label className="field">Assembly name
+                <input value={name} onChange={(e) => setName(e.target.value)} maxLength={200} required />
+              </label>
+              <button className="dark" disabled={adding}>{adding ? 'Adding…' : 'Add assembly'}</button>
+            </form>
+          </>
+        )}
       </Header>
       <main className="wrap">
         {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}</p>}
-        <LoadState {...state} />
-        {state.list?.length === 0 && <p className="msg">No assemblies yet. Add the first one above.</p>}
-        {state.list?.length > 0 && <ul className="cards">{state.list.map((a) => <AssemblyCard key={a.id} assembly={a} onMessage={setMsg} />)}</ul>}
+        <LoadState list={list} error={error} load={load} />
+        {list?.length === 0 && <p className="msg">No assemblies yet. Add the first one above.</p>}
+        {list?.length > 0 && (
+          <div className="search">
+            <label className="field">{open ? `Search members in ${open.name}` : 'Search assemblies and members'}
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoComplete="off" />
+            </label>
+            {updated && <p className="hint">New records appear by themselves. Last checked {updated.toLocaleTimeString('en-GB')}.</p>}
+          </div>
+        )}
+        {!open && cards.length > 0 && <ul className="cards">{cards.map((a) => (
+          <li key={a.id}>
+            <h2>{a.name}</h2>
+            <p className="count"><b>{records[a.id]?.length ?? '–'}</b> {records[a.id]?.length === 1 ? 'member' : 'members'}</p>
+            <button type="button" className="quiet" aria-label={`View records for ${a.name}`} onClick={() => show(a.id)}>View records</button>
+            {downloadButton(a)}
+          </li>
+        ))}</ul>}
+        {(open || q) && list?.length > 0 && (
+          <section>
+            <h2 className="found">{loading ? 'Loading records…' : q ? `${members(found.length)} found` : `${members(found.length)} collected`}</h2>
+            <Records items={found} showAssembly={!open} />
+          </section>
+        )}
       </main>
     </div>
   );
