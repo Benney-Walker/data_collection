@@ -12,7 +12,8 @@ const show = (column, value) => (value && column.type === 'date' ? showDate(valu
 const list = new Intl.ListFormat('en-GB');
 
 // People with the same name, birth date and assembly, side by side. Nothing is deleted until the admin confirms it.
-function Group({ members, assembly, onDone }) {
+// `decided` means the admin already chose to keep them all, which can still be changed here.
+function Group({ members, assembly, decided, onDone }) {
   const [ticked, setTicked] = useState(() => members.map((m) => m.id));
   const [asking, setAsking] = useState(null); // the ids to keep, while the admin confirms deleting the rest
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,7 @@ function Group({ members, assembly, onDone }) {
       const name = fullName(members[0].data);
       await onDone(remove.length
         ? `Kept ${list.format(keep.map(record))} and deleted ${list.format(remove.map(record))} for ${name}.`
-        : `Kept ${pair ? 'both' : `all ${members.length}`} records for ${name}. They won’t be shown as duplicates again.`);
+        : `Kept ${pair ? 'both' : `all ${members.length}`} records for ${name}. They are now under “Kept earlier”.`);
     } catch (err) {
       setBusy(false);
       // Someone changed these records first, so the latest ones have to be shown before choosing again.
@@ -93,7 +94,7 @@ function Group({ members, assembly, onDone }) {
       ) : pair ? (
         <div className="actions">
           {members.map((m) => <button key={m.id} type="button" className="quiet" disabled={busy} onClick={() => choose([m.id])}>Keep only {record(m)}</button>)}
-          <button type="button" disabled={busy} onClick={() => choose(all)}>{busy ? 'Saving…' : 'Keep both'}</button>
+          {!decided && <button type="button" disabled={busy} onClick={() => choose(all)}>{busy ? 'Saving…' : 'Keep both'}</button>}
         </div>
       ) : (
         <>
@@ -108,7 +109,7 @@ function Group({ members, assembly, onDone }) {
             ))}
           </div>
           <div className="actions">
-            <button type="button" disabled={busy || !ticked.length} onClick={() => choose(ticked)}>
+            <button type="button" disabled={busy || !ticked.length || (decided && ticked.length === all.length)} onClick={() => choose(ticked)}>
               {busy ? 'Saving…' : ticked.length === all.length ? `Keep all ${all.length}` : `Keep ${ticked.length}, delete ${all.length - ticked.length}`}
             </button>
           </div>
@@ -118,6 +119,7 @@ function Group({ members, assembly, onDone }) {
   );
 }
 
+// Every set of duplicates in the database: first those still to decide, then those kept earlier.
 // `open` is the assembly to show, or undefined for all of them.
 export default function Duplicates({ groups, assemblies, open, error, load }) {
   const [msg, setMsg] = useState(null);
@@ -128,24 +130,33 @@ export default function Duplicates({ groups, assemblies, open, error, load }) {
     window.scrollTo(0, 0);
   }
 
+  const section = (title, hint, some) => some.length > 0 && (
+    <section>
+      <h2 className="found">{title} ({some.length})</h2>
+      <p className="hint">{hint}</p>
+      {/* A record changed by a collector makes a new key, so a choice is never made on answers that are out of date. */}
+      <ul className="groups">{some.map(({ assemblyId, members, kept }) => (
+        <Group key={members.map((m) => `${m.id}.${m.version}`).join()} members={members} decided={kept} assembly={assemblies.find((a) => a.id === assemblyId)} onDone={done} />
+      ))}</ul>
+    </section>
+  );
+
   return (
     <div className="admin">
       <Header>
         <div className="title">
           <button type="button" className="link" onClick={() => go(-1)}>Back</button>
-          <h1>Possible duplicates{open && ` in ${open.name}`}</h1>
+          <h1>Duplicates{open && ` in ${open.name}`}</h1>
         </div>
       </Header>
       <main className="wrap duplicates">
         {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}</p>}
         {error && <LoadState error={error} load={load} />}
         {!groups && !error && <p className="msg">Looking for duplicates…</p>}
-        {groups?.length === 0 && <p className="msg">No duplicates to check.</p>}
+        {groups?.length === 0 && <p className="msg">No duplicates{open ? ` in ${open.name}` : ' in any assembly'}.</p>}
         {groups?.length > 0 && <p className="msg">These have the same name, date of birth and assembly. A middle name missing from one record still counts as the same name.</p>}
-        {/* A record changed by a collector makes a new key, so a choice is never made on answers that are out of date. */}
-        <ul className="groups">{groups?.map(({ assemblyId, members }) => (
-          <Group key={members.map((m) => `${m.id}.${m.version}`).join()} members={members} assembly={assemblies.find((a) => a.id === assemblyId)} onDone={done} />
-        ))}</ul>
+        {groups && section('To check', 'Choose which records to keep.', groups.filter((g) => !g.kept))}
+        {groups && section('Kept earlier', 'You chose to keep all of these. If that was a mistake, you can still delete one.', groups.filter((g) => g.kept))}
       </main>
     </div>
   );

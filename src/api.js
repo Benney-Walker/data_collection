@@ -28,6 +28,7 @@ export const getMember = (id) => call(`/submissions/${id}`);
 export const updateMember = (id, version, data) => call(`/submissions/${id}`, { version, data }, 'PUT');
 // Changes only the assembly. `from` is where the member was when the page loaded.
 export const moveMember = (id, from, to) => call(`/submissions/${id}/assembly`, { from, to }, 'PUT');
-export const getDuplicates = () => call('/duplicates');
+// Every set of duplicates. `kept` marks those the admin already chose to keep.
+export const getDuplicates = () => call('/duplicates?all=true');
 // Deletes the removed ones and remembers that the kept ones are different people. Both are lists of { id, version }.
 export const resolveDuplicates = (keep, remove) => call('/duplicates/resolve', { keep, remove });

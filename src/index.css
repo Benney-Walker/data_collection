@@ -175,3 +175,6 @@ main.wrap, form.wrap { padding-block: 24px 40px; }
 p.move { display: block; }
 .move .msg { margin: 0; }
 .move div { display: flex; flex-wrap: wrap; gap: 10px; }
+.duplicates section + section { margin-top: 36px; }
+.duplicates .groups { margin-top: 14px; }
+.duplicates .found { margin-bottom: 0; }

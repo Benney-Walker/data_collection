@@ -139,7 +139,9 @@ export default function Admin() {
 
   if (open && hash.startsWith('import-')) return <Import key={open.id} assembly={open} saved={records[open.id]} error={error} load={load} />;
 
+  // Always on the page, so sets that were kept by mistake can still be found.
   const groups = open ? duplicates?.filter((g) => g.assemblyId === open.id) : duplicates;
+  const undecided = groups?.filter((g) => !g.kept).length;
   if (hash === 'duplicates' || (open && hash.startsWith('duplicates-'))) {
     return <Duplicates key={hash} groups={list && groups} assemblies={list ?? []} open={open} error={error} load={load} />;
   }
@@ -171,10 +173,11 @@ export default function Admin() {
       <main className="wrap">
         {msg && <p className={`msg ${msg.ok ? 'good' : 'bad'}`} role="status">{msg.text}{msg.undo && <> <button type="button" className="link" onClick={undoMove}>Undo</button></>}</p>}
         <LoadState list={list} error={error} load={load} />
-        {groups?.length > 0 && (
+        {list?.length > 0 && (
           <div className="notice">
-            <p><b>{groups.length} possible {groups.length === 1 ? 'duplicate' : 'duplicates'}</b> to check: same name, date of birth and assembly.</p>
-            <button type="button" onClick={showDuplicates}>Check duplicates</button>
+            <p>{!groups ? 'Looking for duplicates…' : undecided ? <><b>{undecided} possible {undecided === 1 ? 'duplicate' : 'duplicates'}</b> to check: same name, date of birth and assembly.</>
+              : groups.length ? `No new duplicates to check. ${groups.length} kept earlier.` : 'No duplicates.'}</p>
+            <button type="button" className={undecided ? '' : 'quiet'} onClick={showDuplicates}>{undecided ? 'Check duplicates' : 'Open duplicates page'}</button>
           </div>
         )}
         {list?.length === 0 && <p className="msg">No assemblies yet. Add the first one above.</p>}

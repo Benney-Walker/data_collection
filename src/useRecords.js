@@ -13,7 +13,7 @@ function merge(old, fresh) {
 }
 
 // The assemblies and every record saved so far, refreshed every few seconds while the page is on screen.
-// `duplicates` holds the groups the admin hasn't decided on yet, or null until they load.
+// `duplicates` holds every set of duplicates, or null until they load.
 // A failed refresh keeps what is already showing. Assemblies whose records haven't loaded yet have none in `records`.
 export function useRecords() {
   const [list, setList] = useState(null);
