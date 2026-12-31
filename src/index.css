@@ -181,3 +181,20 @@ p.move { display: block; }
 .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px 20px; align-items: start; }
 .filters > button { margin-top: 29px; }
 .kids .downloads button:disabled { opacity: .6; cursor: default; }
+
+.login { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-rows: auto 1fr; }
+.login header { padding: 44px 24px 36px; border-radius: 0 0 24px 24px; background: var(--plum); color: #fff; }
+.login header p { margin-top: 10px; color: var(--rose); font-size: 1.05rem; }
+.login main { padding: 28px 20px; }
+.login form { display: grid; gap: 16px; width: 100%; max-width: 400px; margin: 0 auto; }
+.login .msg { margin: 0; }
+.login .hint a { color: var(--plum); font-weight: 700; }
+.password { position: relative; }
+.password input { padding-right: 76px; }
+.password .link { position: absolute; right: 4px; bottom: 4px; padding: 10px 12px; color: var(--plum); font-size: .95rem; }
+@media (min-width: 700px) {
+  .login { grid-template: none; grid-template-columns: 1fr 1fr; }
+  .login header { display: flex; flex-direction: column; justify-content: flex-end; padding: 56px; border-radius: 0 32px 32px 0; }
+  .login h1 { font-size: 3.4rem; }
+  .login main { display: grid; align-items: center; }
+}
