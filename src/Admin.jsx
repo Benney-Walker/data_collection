@@ -1,5 +1,5 @@
 import { useCallback, useDeferredValue, useMemo, useState } from 'react';
-import { addAssembly, getSubmissions, moveMember } from './api.js';
+import { addAssembly, getSubmissions, logout, moveMember } from './api.js';
 import { downloadCsv } from './csv.js';
 import AssemblyName from './AssemblyName.jsx';
 import Duplicates from './Duplicates.jsx';
@@ -8,7 +8,6 @@ import Import from './Import.jsx';
 import Kids from './Kids.jsx';
 import LoadState from './LoadState.jsx';
 import Records from './Records.jsx';
-import { forgetLogin } from './login.js';
 import { matches, recordMatches } from './search.js';
 import { downloadXlsx } from './xlsx.js';
 import { useRecords } from './useRecords.js';
@@ -172,7 +171,7 @@ export default function Admin() {
           <>
             <div className="title">
               <h1>Assemblies</h1>
-              <button type="button" className="link" onClick={forgetLogin}>Log out</button>
+              <button type="button" className="link" onClick={() => logout().catch((e) => setMsg({ text: e.message }))}>Log out</button>
             </div>
             <form className="add" onSubmit={add}>
               <label className="field">Assembly name

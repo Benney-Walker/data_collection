@@ -20,6 +20,8 @@ export default defineConfig({
     // Remove this `apply` property to enable devtools for build as well
     apply: 'serve',
   },
+  // The same as vercel.json does for the live pages.
+  server: { proxy: { '/api': 'http://localhost:8080' } },
   plugins: [react(), inlineCss()],
   build: {
     rolldownOptions: {

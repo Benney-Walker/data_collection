@@ -1,22 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
-// The admin's login, kept until this tab is closed. It goes with every admin request, and the backend decides if it is right.
+// Whether the admin is logged in, as last heard from the backend: 'unknown' until it has answered, then 'in' or 'out'.
+// The session itself is in a cookie that scripts can't read, so nothing about it is kept here.
 
-const SAVED = 'admin-login';
 const listeners = new Set();
+let status = 'unknown';
 
-function readSaved() {
-  try { return sessionStorage.getItem(SAVED); } catch { return null; }
-}
-
-let login = readSaved();
-
-function set(value) {
-  login = value;
-  try {
-    if (value) sessionStorage.setItem(SAVED, value);
-    else sessionStorage.removeItem(SAVED);
-  } catch { /* storage is blocked: log in again after a refresh */ }
+export function setLogin(value) {
+  status = value;
   listeners.forEach((fn) => fn());
 }
 
@@ -25,8 +16,4 @@ function subscribe(fn) {
   return () => listeners.delete(fn);
 }
 
-export const encode = (username, password) => `Basic ${btoa(String.fromCharCode(...new TextEncoder().encode(`${username}:${password}`)))}`;
-export const getLogin = () => login;
-export const saveLogin = set;
-export const forgetLogin = () => set(null);
-export const useLogin = () => useSyncExternalStore(subscribe, getLogin);
+export const useLogin = () => useSyncExternalStore(subscribe, () => status);

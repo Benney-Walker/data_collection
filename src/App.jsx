@@ -1,7 +1,5 @@
-import Admin from './Admin.jsx'
+import AdminGate from './AdminGate.jsx'
 import Collect from './Collect.jsx'
-import Login from './Login.jsx'
-import { useLogin } from './login.js'
 import { openAt } from './useHash.js'
 
 const isAdmin = /^\/admin\/?$/.test(window.location.pathname)
@@ -13,7 +11,5 @@ openAt(isAdmin && hash ? [...new Set([parent, hash])] : [])
 if (!isAdmin) window.history.scrollRestoration = 'manual'
 
 export default function App() {
-  const login = useLogin()
-  if (!isAdmin) return <Collect />
-  return login ? <Admin /> : <Login />
+  return isAdmin ? <AdminGate /> : <Collect />
 }

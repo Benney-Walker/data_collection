@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { checkLogin } from './api.js';
-import { encode, saveLogin } from './login.js';
+import { login } from './api.js';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -13,12 +12,10 @@ export default function Login() {
     e.preventDefault();
     setChecking(true);
     setError('');
-    const login = encode(username.trim(), password);
     try {
-      await checkLogin(login);
-      saveLogin(login);
+      await login(username.trim(), password);
     } catch (err) {
-      setError(err.status === 401 ? 'That username or password is not right. Try again.' : err.message);
+      setError(err.message);
       setChecking(false);
     }
   }

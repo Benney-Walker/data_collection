@@ -1,15 +1,11 @@
-import { forgetLogin, getLogin } from './login.js';
+import { setLogin } from './login.js';
 
 const BASE = import.meta.env.VITE_API_URL;
 
-async function call(path, body, method = 'POST', login = null) {
+async function send(path, options, base = BASE) {
   let res;
   try {
-    res = await fetch(`${BASE}/api${path}`, (body || login) && {
-      method: body ? method : 'GET',
-      headers: { ...(body && { 'Content-Type': 'application/json' }), ...(login && { Authorization: login }) },
-      body: body && JSON.stringify(body),
-    });
+    res = await fetch(`${base}/api${path}`, options);
   } catch {
     throw new Error('Could not reach the server. Check your connection and try again.');
   }
@@ -18,18 +14,26 @@ async function call(path, body, method = 'POST', login = null) {
   return json;
 }
 
-// The backend refuses these without the admin's login. If it stops accepting the saved one, the login page comes back.
-async function admin(path, body, method) {
-  const login = getLogin();
+const json = (body, method = 'POST') => body && { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+
+const call = (path, body, method) => send(path, json(body, method));
+
+// The admin's requests go through the pages' own address (see vercel.json), so the browser treats the session cookie as this
+// site's own. Safari and others block cookies from another address. If the session has ended, the login page comes back.
+async function own(path, options) {
   try {
-    return await call(path, body, method, login);
+    return await send(path, options, '');
   } catch (e) {
-    if (e.status === 401 && getLogin() === login) forgetLogin();
+    if (e.status === 401) setLogin('out');
     throw e;
   }
 }
 
-export const checkLogin = (login) => call('/login', undefined, undefined, login);
+const admin = (path, body, method) => own(path, json(body, method));
+
+export const checkLogin = () => own('/login').then(() => setLogin('in'), (e) => { if (e.status !== 401) throw e; });
+export const login = (username, password) => own('/login', { method: 'POST', body: new URLSearchParams({ username, password }) }).then(() => setLogin('in'));
+export const logout = () => own('/logout', { method: 'POST' }).then(() => setLogin('out'));
 
 export const getAssemblies = () => call('/assemblies');
 export const addAssembly = (name) => admin('/assemblies', { name });
